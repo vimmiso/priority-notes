@@ -1,0 +1,1384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0f172a">
+<title>Priority Notes AI</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+:root {
+--bg: #0f172a; --bg2: #1e293b; --card: rgba(255,255,255,0.03);
+--border: rgba(255,255,255,0.06); --text: #f1f5f9; --text2: #94a3b8;
+--muted: #64748b; --accent: #3b82f6; --accent-g: linear-gradient(135deg, #3b82f6, #8b5cf6);
+--p1: #ef4444; --p2: #f97316; --p3: #eab308; --p4: #22c55e;
+--ai-glow: 0 0 20px rgba(59,130,246,0.3);
+}
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; -webkit-font-smoothing: antialiased; }
+
+/* Auth */
+.auth-screen { position: fixed; inset: 0; background: linear-gradient(180deg, #0f172a 0%, #1e3a5f 50%, #0f172a 100%); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 10000; padding: 40px 30px; transition: opacity 0.6s, transform 0.6s; }
+.auth-screen.hidden { opacity: 0; transform: scale(0.95); pointer-events: none; }
+.auth-logo { width: 80px; height: 80px; background: var(--accent-g); border-radius: 24px; display: flex; align-items: center; justify-content: center; font-size: 2.5rem; margin-bottom: 30px; box-shadow: 0 8px 32px rgba(59,130,246,0.3); animation: float 3s ease-in-out infinite; }
+@keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-10px)} }
+.auth-title { font-size: 1.8rem; font-weight: 700; margin-bottom: 8px; background: var(--accent-g); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+.auth-subtitle { color: var(--text2); font-size: 0.95rem; margin-bottom: 40px; }
+.auth-form { width: 100%; max-width: 340px; }
+.auth-input-group { margin-bottom: 16px; }
+.auth-input { width: 100%; padding: 16px 18px; background: rgba(255,255,255,0.05); border: 1.5px solid rgba(255,255,255,0.1); border-radius: 14px; color: var(--text); font-size: 1rem; outline: none; transition: all 0.3s; }
+.auth-input:focus { border-color: var(--accent); background: rgba(59,130,246,0.05); box-shadow: 0 0 0 4px rgba(59,130,246,0.1); }
+.auth-input::placeholder { color: var(--muted); }
+.auth-btn { width: 100%; padding: 16px; background: var(--accent-g); border: none; border-radius: 14px; color: white; font-size: 1rem; font-weight: 600; cursor: pointer; margin-top: 10px; transition: all 0.3s; position: relative; overflow: hidden; }
+.auth-btn::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent); transform: translateX(-100%); transition: transform 0.5s; }
+.auth-btn:hover::after { transform: translateX(100%); }
+.auth-btn:active { transform: scale(0.97); }
+.auth-toggle { text-align: center; margin-top: 20px; color: var(--text2); font-size: 0.9rem; }
+.auth-toggle span { color: var(--accent); cursor: pointer; font-weight: 600; }
+.auth-error { color: var(--p1); font-size: 0.85rem; margin-top: 8px; text-align: center; opacity: 0; transform: translateY(-5px); transition: all 0.3s; }
+.auth-error.show { opacity: 1; transform: translateY(0); }
+
+/* App */
+.app-container { opacity: 0; transform: translateY(20px); transition: all 0.5s cubic-bezier(0.4,0,0.2,1); }
+.app-container.visible { opacity: 1; transform: translateY(0); }
+.app-header { position: sticky; top: 0; z-index: 100; background: rgba(15,23,42,0.85); backdrop-filter: blur(20px) saturate(180%); border-bottom: 1px solid var(--border); padding: 16px 20px; }
+.header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.user-info { display: flex; align-items: center; gap: 10px; }
+.avatar { width: 38px; height: 38px; border-radius: 12px; background: var(--accent-g); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.9rem; color: white; box-shadow: 0 2px 8px rgba(59,130,246,0.3); }
+.user-name { font-size: 0.85rem; font-weight: 600; color: var(--text); }
+.user-date { font-size: 0.75rem; color: var(--muted); }
+.header-actions { display: flex; gap: 8px; }
+.icon-btn { width: 38px; height: 38px; border-radius: 12px; background: rgba(255,255,255,0.05); border: 1px solid var(--border); color: var(--text2); display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 1rem; transition: all 0.2s; }
+.icon-btn:active { transform: scale(0.9); background: rgba(255,255,255,0.1); }
+.icon-btn.active { background: var(--accent-g); color: white; border-color: transparent; }
+.search-box { position: relative; animation: slideDown 0.3s ease; display: none; }
+@keyframes slideDown { from{opacity:0;transform:translateY(-10px)} to{opacity:1;transform:translateY(0)} }
+.search-input { width: 100%; padding: 12px 16px 12px 42px; background: rgba(255,255,255,0.04); border: 1px solid var(--border); border-radius: 12px; color: var(--text); font-size: 0.95rem; outline: none; transition: all 0.3s; }
+.search-input:focus { border-color: var(--accent); background: rgba(59,130,246,0.05); box-shadow: 0 0 0 3px rgba(59,130,246,0.1); }
+.search-input::placeholder { color: var(--muted); }
+.search-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 0.9rem; pointer-events: none; }
+
+/* AI Badge */
+.ai-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 0.7rem; color: var(--accent); background: rgba(59,130,246,0.15); padding: 2px 8px; border-radius: 10px; border: 1px solid rgba(59,130,246,0.2); font-weight: 600; }
+.ai-badge::before { content: '✨'; font-size: 0.8rem; }
+
+/* Date Nav */
+.date-nav { display: flex; align-items: center; justify-content: space-between; padding: 12px 20px; background: rgba(255,255,255,0.02); border-bottom: 1px solid var(--border); }
+.date-nav-btn { width: 36px; height: 36px; border-radius: 10px; background: rgba(255,255,255,0.05); border: 1px solid var(--border); color: var(--text2); display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 1.1rem; transition: all 0.2s; }
+.date-nav-btn:active { transform: scale(0.9); background: rgba(255,255,255,0.1); }
+.date-display { text-align: center; cursor: pointer; padding: 6px 16px; border-radius: 10px; transition: background 0.2s; }
+.date-display:active { background: rgba(255,255,255,0.05); }
+.date-display .day { font-size: 1.1rem; font-weight: 700; color: var(--text); }
+.date-display .weekday { font-size: 0.8rem; color: var(--muted); }
+
+/* Calendar Strip */
+.calendar-strip { display: flex; gap: 8px; padding: 12px 20px; overflow-x: auto; scrollbar-width: none; background: rgba(255,255,255,0.01); border-bottom: 1px solid var(--border); }
+.calendar-strip::-webkit-scrollbar { display: none; }
+.calendar-day { flex-shrink: 0; width: 52px; height: 64px; border-radius: 14px; background: rgba(255,255,255,0.03); border: 1.5px solid var(--border); display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; transition: all 0.3s cubic-bezier(0.4,0,0.2,1); position: relative; }
+.calendar-day .dow { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; margin-bottom: 4px; }
+.calendar-day .dom { font-size: 1.1rem; font-weight: 700; color: var(--text); }
+.calendar-day .dot { position: absolute; bottom: 6px; width: 4px; height: 4px; border-radius: 50%; background: var(--accent); opacity: 0; transition: opacity 0.3s; }
+.calendar-day.has-notes .dot { opacity: 1; }
+.calendar-day.today { border-color: var(--accent); background: rgba(59,130,246,0.1); }
+.calendar-day.selected { background: var(--accent-g); border-color: transparent; transform: scale(1.05); box-shadow: 0 4px 16px rgba(59,130,246,0.3); }
+.calendar-day.selected .dow, .calendar-day.selected .dom { color: white; }
+.calendar-day.selected .dot { background: white; }
+.calendar-day:active { transform: scale(0.95); }
+
+/* Filter */
+.filter-bar { display: flex; gap: 6px; padding: 12px 20px 4px; overflow-x: auto; scrollbar-width: none; }
+.filter-bar::-webkit-scrollbar { display: none; }
+.filter-chip { padding: 8px 16px; border-radius: 20px; background: rgba(255,255,255,0.04); border: 1px solid var(--border); color: var(--text2); font-size: 0.82rem; font-weight: 500; cursor: pointer; white-space: nowrap; transition: all 0.25s cubic-bezier(0.4,0,0.2,1); display: flex; align-items: center; gap: 6px; }
+.filter-chip:active { transform: scale(0.95); }
+.filter-chip.active { background: var(--accent-g); color: white; border-color: transparent; box-shadow: 0 2px 12px rgba(59,130,246,0.3); }
+.filter-chip .count { background: rgba(255,255,255,0.2); padding: 2px 6px; border-radius: 10px; font-size: 0.7rem; font-weight: 700; }
+
+/* Notes */
+.notes-scroll { padding: 16px 16px 100px; min-height: calc(100vh - 280px); }
+.date-section { margin-bottom: 24px; animation: fadeInUp 0.4s ease-out; }
+@keyframes fadeInUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+.date-header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; padding: 0 4px; }
+.date-header .date-label { font-size: 0.85rem; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.5px; }
+.date-header .date-line { flex: 1; height: 1px; background: var(--border); }
+
+.note-card {
+background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+padding: 16px; margin-bottom: 10px; transition: all 0.3s cubic-bezier(0.4,0,0.2,1);
+position: relative; overflow: hidden; cursor: pointer;
+animation: cardEnter 0.4s cubic-bezier(0.4,0,0.2,1) backwards;
+}
+@keyframes cardEnter { from{opacity:0;transform:translateX(-20px) scale(0.95)} to{opacity:1;transform:translateX(0) scale(1)} }
+.note-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; border-radius: 4px 0 0 4px; transition: width 0.3s ease; }
+.note-card.priority-p1::before { background: var(--p1); }
+.note-card.priority-p2::before { background: var(--p2); }
+.note-card.priority-p3::before { background: var(--p3); }
+.note-card.priority-p4::before { background: var(--p4); }
+.note-card:hover::before { width: 6px; }
+.note-card:active { transform: scale(0.98); }
+.note-card:hover { background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.1); transform: translateY(-2px); box-shadow: 0 4px 24px rgba(0,0,0,0.4); }
+
+.note-header-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.note-title { font-size: 1.05rem; font-weight: 600; color: var(--text); line-height: 1.4; flex: 1; }
+.note-actions { display: flex; gap: 4px; opacity: 0; transition: opacity 0.2s; }
+.note-card:hover .note-actions { opacity: 1; }
+.note-action { width: 30px; height: 30px; border-radius: 8px; background: rgba(255,255,255,0.05); border: none; color: var(--text2); display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 0.85rem; transition: all 0.2s; }
+.note-action:active { background: rgba(255,255,255,0.1); transform: scale(0.9); }
+.note-action.delete:hover { color: var(--p1); background: rgba(239,68,68,0.1); }
+.note-content { font-size: 0.9rem; color: var(--text2); line-height: 1.5; margin-top: 6px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.note-footer { display: flex; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+.priority-pill { padding: 4px 10px; border-radius: 8px; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; transition: all 0.2s; }
+.priority-pill.p1 { background: rgba(239,68,68,0.12); color: var(--p1); }
+.priority-pill.p2 { background: rgba(249,115,22,0.12); color: var(--p2); }
+.priority-pill.p3 { background: rgba(234,179,8,0.12); color: var(--p3); }
+.priority-pill.p4 { background: rgba(34,197,94,0.12); color: var(--p4); }
+.note-time { font-size: 0.75rem; color: var(--muted); display: flex; align-items: center; gap: 4px; }
+.note-score { font-size: 0.75rem; color: var(--accent); font-weight: 700; font-family: monospace; background: rgba(59,130,246,0.1); padding: 2px 8px; border-radius: 6px; }
+.voice-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 0.75rem; color: #a78bfa; background: rgba(167,139,250,0.1); padding: 2px 8px; border-radius: 6px; }
+
+/* Empty */
+.empty-state { text-align: center; padding: 60px 20px; animation: fadeIn 0.5s ease; }
+@keyframes fadeIn { from{opacity:0} to{opacity:1} }
+.empty-illustration { width: 120px; height: 120px; margin: 0 auto 24px; background: linear-gradient(135deg, rgba(59,130,246,0.1), rgba(139,92,246,0.1)); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 3rem; animation: float 4s ease-in-out infinite; }
+.empty-title { font-size: 1.1rem; font-weight: 600; color: var(--text2); margin-bottom: 8px; }
+.empty-subtitle { font-size: 0.9rem; color: var(--muted); }
+
+/* FABs */
+.fab-container { position: fixed; bottom: 24px; right: 24px; display: flex; flex-direction: column; gap: 12px; z-index: 50; align-items: flex-end; }
+.fab { width: 56px; height: 56px; border-radius: 50%; border: none; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 1.4rem; box-shadow: 0 4px 20px rgba(0,0,0,0.4); transition: all 0.3s cubic-bezier(0.4,0,0.2,1); position: relative; }
+.fab::before { content: attr(data-label); position: absolute; right: 64px; background: rgba(30,41,59,0.95); padding: 6px 12px; border-radius: 8px; font-size: 0.8rem; color: var(--text); white-space: nowrap; opacity: 0; transform: translateX(10px); transition: all 0.2s ease; pointer-events: none; border: 1px solid var(--border); }
+.fab:hover::before { opacity: 1; transform: translateX(0); }
+.fab:active { transform: scale(0.9); }
+.fab-primary { background: var(--accent-g); color: white; width: 60px; height: 60px; font-size: 1.6rem; }
+.fab-primary:hover { box-shadow: 0 6px 24px rgba(59,130,246,0.4); transform: translateY(-2px); }
+.fab-secondary { background: linear-gradient(135deg, #ef4444, #f97316); color: white; }
+
+/* Modals */
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 1000; justify-content: center; align-items: flex-end; backdrop-filter: blur(8px); opacity: 0; transition: opacity 0.3s ease; }
+.modal-overlay.show { display: flex; opacity: 1; }
+.modal-sheet { background: linear-gradient(180deg, #1e293b, #0f172a); width: 100%; border-radius: 24px 24px 0 0; padding: 24px 20px 40px; max-height: 92vh; overflow-y: auto; transform: translateY(100%); transition: transform 0.4s cubic-bezier(0.4,0,0.2,1); }
+.modal-overlay.show .modal-sheet { transform: translateY(0); }
+.modal-handle { width: 40px; height: 4px; background: rgba(255,255,255,0.2); border-radius: 2px; margin: 0 auto 20px; }
+.modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+.modal-header h2 { font-size: 1.25rem; font-weight: 700; }
+.modal-close { font-size: 1.5rem; color: var(--muted); cursor: pointer; padding: 4px; }
+.modal-close:active { color: var(--text); }
+.form-group { margin-bottom: 20px; }
+.form-label { display: block; font-size: 0.85rem; color: var(--text2); margin-bottom: 8px; font-weight: 500; }
+.form-input { width: 100%; padding: 14px 16px; background: rgba(255,255,255,0.04); border: 1.5px solid var(--border); border-radius: 12px; color: var(--text); font-size: 1rem; outline: none; transition: all 0.3s ease; }
+.form-input:focus { border-color: var(--accent); background: rgba(59,130,246,0.05); box-shadow: 0 0 0 3px rgba(59,130,246,0.1); }
+.form-input::placeholder { color: var(--muted); }
+textarea.form-input { min-height: 100px; resize: vertical; font-family: inherit; }
+
+/* AI Detection Indicator */
+.ai-detecting { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: rgba(59,130,246,0.1); border-radius: 10px; margin-bottom: 16px; border: 1px solid rgba(59,130,246,0.2); }
+.ai-detecting .spinner { width: 16px; height: 16px; border: 2px solid rgba(59,130,246,0.3); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.ai-detecting .text { font-size: 0.8rem; color: var(--accent); }
+.ai-detected { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: rgba(34,197,94,0.1); border-radius: 10px; margin-bottom: 16px; border: 1px solid rgba(34,197,94,0.2); }
+.ai-detected .text { font-size: 0.8rem; color: var(--p4); }
+
+/* Priority Grid */
+.priority-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.priority-card { padding: 16px; border-radius: 14px; border: 2px solid var(--border); background: rgba(255,255,255,0.02); cursor: pointer; text-align: center; transition: all 0.3s cubic-bezier(0.4,0,0.2,1); position: relative; overflow: hidden; }
+.priority-card::after { content: ''; position: absolute; inset: 0; background: currentColor; opacity: 0; transition: opacity 0.3s; }
+.priority-card:hover::after { opacity: 0.05; }
+.priority-card:active { transform: scale(0.95); }
+.priority-card.selected { border-color: currentColor; background: rgba(255,255,255,0.06); transform: scale(1.02); box-shadow: 0 4px 16px currentColor; }
+.priority-card.ai-selected { animation: aiPulse 1.5s ease-in-out infinite; }
+@keyframes aiPulse { 0%,100%{box-shadow:0 0 0 0 currentColor} 50%{box-shadow:0 0 0 4px currentColor} }
+.priority-card.p1 { color: var(--p1); }
+.priority-card.p2 { color: var(--p2); }
+.priority-card.p3 { color: var(--p3); }
+.priority-card.p4 { color: var(--p4); }
+.priority-card .name { font-size: 0.85rem; font-weight: 700; text-transform: uppercase; position: relative; z-index: 1; }
+.priority-card .desc { font-size: 0.75rem; opacity: 0.7; margin-top: 4px; position: relative; z-index: 1; }
+.priority-card .check { position: absolute; top: 8px; right: 8px; width: 20px; height: 20px; border-radius: 50%; background: currentColor; display: flex; align-items: center; justify-content: center; font-size: 0.7rem; color: white; opacity: 0; transform: scale(0); transition: all 0.3s cubic-bezier(0.4,0,0.2,1); }
+.priority-card.selected .check { opacity: 1; transform: scale(1); }
+
+/* RICE */
+.rice-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.rice-field { background: rgba(255,255,255,0.03); border-radius: 12px; padding: 14px; border: 1px solid var(--border); transition: border-color 0.2s; }
+.rice-field:focus-within { border-color: var(--accent); }
+.rice-field label { display: block; font-size: 0.75rem; color: var(--text2); margin-bottom: 8px; font-weight: 500; }
+.rice-slider { width: 100%; -webkit-appearance: none; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.1); outline: none; margin-bottom: 8px; }
+.rice-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: var(--accent-g); cursor: pointer; box-shadow: 0 2px 8px rgba(59,130,246,0.4); transition: transform 0.2s; }
+.rice-slider::-webkit-slider-thumb:active { transform: scale(1.2); }
+.rice-value { text-align: center; font-size: 1.3rem; font-weight: 700; color: var(--accent); }
+.rice-score-display { text-align: center; padding: 16px; background: rgba(59,130,246,0.1); border-radius: 12px; margin: 16px 0; border: 1px solid rgba(59,130,246,0.2); }
+.rice-score-display .label { font-size: 0.8rem; color: var(--text2); }
+.rice-score-display .value { font-size: 2rem; font-weight: 700; color: var(--accent); }
+
+/* Date Picker */
+.date-picker-input { width: 100%; padding: 14px 16px; background: rgba(255,255,255,0.04); border: 1.5px solid var(--border); border-radius: 12px; color: var(--text); font-size: 1rem; outline: none; font-family: inherit; transition: all 0.3s ease; }
+.date-picker-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(59,130,246,0.1); }
+
+/* Voice */
+.voice-visualizer { display: flex; align-items: center; justify-content: center; gap: 4px; height: 60px; margin: 30px 0; }
+.v-bar { width: 5px; border-radius: 3px; background: linear-gradient(180deg, #ef4444, #f97316); transition: height 0.1s ease; }
+.voice-text-display { min-height: 80px; padding: 16px; background: rgba(255,255,255,0.03); border-radius: 14px; border: 1px solid var(--border); font-size: 1rem; color: var(--text); line-height: 1.5; margin-bottom: 24px; transition: all 0.3s; }
+.voice-text-display.listening { border-color: var(--p1); background: rgba(239,68,68,0.03); }
+.voice-controls { display: flex; justify-content: center; gap: 20px; }
+.voice-btn { width: 64px; height: 64px; border-radius: 50%; border: none; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 1.5rem; transition: all 0.3s ease; box-shadow: 0 4px 16px rgba(0,0,0,0.3); }
+.voice-btn.record { background: linear-gradient(135deg, #ef4444, #f97316); color: white; }
+.voice-btn.record:active { transform: scale(0.9); }
+.voice-btn.record.recording { animation: voicePulse 1.2s ease-in-out infinite; }
+@keyframes voicePulse { 0%,100%{transform:scale(1);box-shadow:0 4px 20px rgba(239,68,68,0.3)} 50%{transform:scale(1.1);box-shadow:0 6px 30px rgba(239,68,68,0.5)} }
+.voice-btn.save { background: var(--accent-g); color: white; }
+.voice-btn.save:disabled { opacity: 0.4; cursor: not-allowed; }
+.voice-btn.cancel { background: rgba(255,255,255,0.1); color: var(--text2); }
+
+/* Settings */
+.settings-section { background: rgba(255,255,255,0.02); border-radius: 16px; padding: 20px; margin-bottom: 16px; border: 1px solid var(--border); transition: all 0.3s; }
+.settings-section:hover { border-color: rgba(255,255,255,0.1); }
+.settings-section h3 { font-size: 1rem; margin-bottom: 6px; color: var(--text); }
+.settings-section p { font-size: 0.82rem; color: var(--muted); margin-bottom: 16px; line-height: 1.5; }
+.method-options { display: flex; gap: 8px; flex-wrap: wrap; }
+.method-chip { padding: 10px 18px; border-radius: 12px; background: rgba(255,255,255,0.04); border: 1.5px solid var(--border); color: var(--text2); font-size: 0.9rem; font-weight: 500; cursor: pointer; transition: all 0.3s ease; }
+.method-chip:active { transform: scale(0.95); }
+.method-chip.active { background: var(--accent-g); color: white; border-color: transparent; box-shadow: 0 2px 12px rgba(59,130,246,0.3); }
+.danger-btn { width: 100%; padding: 14px; background: rgba(239,68,68,0.08); border: 1.5px solid rgba(239,68,68,0.2); border-radius: 12px; color: var(--p1); font-size: 0.95rem; font-weight: 600; cursor: pointer; transition: all 0.2s; margin-top: 8px; }
+.danger-btn:active { background: rgba(239,68,68,0.15); }
+
+/* Toast */
+.toast-container { position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%); z-index: 5000; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; }
+.toast { background: rgba(30,41,59,0.95); color: white; padding: 12px 20px; border-radius: 12px; font-size: 0.9rem; font-weight: 500; border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(10px); box-shadow: 0 4px 20px rgba(0,0,0,0.3); opacity: 0; transform: translateY(20px) scale(0.9); transition: all 0.4s cubic-bezier(0.4,0,0.2,1); max-width: 300px; text-align: center; }
+.toast.show { opacity: 1; transform: translateY(0) scale(1); }
+
+/* Calendar Picker */
+.calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 16px; }
+.calendar-grid .day-header { text-align: center; font-size: 0.75rem; color: var(--muted); padding: 8px 0; font-weight: 600; text-transform: uppercase; }
+.calendar-grid .day-cell { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; border-radius: 10px; font-size: 0.95rem; cursor: pointer; transition: all 0.2s ease; position: relative; }
+.calendar-grid .day-cell:hover { background: rgba(255,255,255,0.05); }
+.calendar-grid .day-cell:active { transform: scale(0.9); }
+.calendar-grid .day-cell.other-month { color: var(--muted); opacity: 0.5; }
+.calendar-grid .day-cell.today { border: 1.5px solid var(--accent); color: var(--accent); font-weight: 700; }
+.calendar-grid .day-cell.selected { background: var(--accent-g); color: white; font-weight: 700; box-shadow: 0 2px 8px rgba(59,130,246,0.3); }
+.calendar-grid .day-cell.has-notes::after { content: ''; position: absolute; bottom: 4px; width: 4px; height: 4px; border-radius: 50%; background: var(--accent); }
+.calendar-grid .day-cell.selected.has-notes::after { background: white; }
+.calendar-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.calendar-nav h3 { font-size: 1.1rem; font-weight: 600; }
+
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
+
+@media (max-width: 380px) {
+.priority-grid { grid-template-columns: 1fr; }
+.rice-grid { grid-template-columns: 1fr; }
+.calendar-day { width: 44px; height: 56px; }
+}
+</style>
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-title" content="Priority Notes">
+<script>
+// Register Service Worker for auto-updates
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').then((reg) => {
+    // Check for updates every 5 minutes
+    setInterval(() => {
+      reg.update();
+    }, 5 * 60 * 1000);
+
+    // Listen for new updates
+    reg.addEventListener('updatefound', () => {
+      const newWorker = reg.installing;
+      newWorker.addEventListener('statechange', () => {
+        if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+          // New version available - show update toast
+          showUpdateToast();
+        }
+      });
+    });
+  });
+
+  // Listen for messages from SW
+  navigator.serviceWorker.addEventListener('message', (event) => {
+    if (event.data === 'UPDATE_AVAILABLE') {
+      showUpdateToast();
+    }
+  });
+}
+
+function showUpdateToast() {
+  const container = document.getElementById('toastContainer');
+  const toast = document.createElement('div');
+  toast.className = 'toast';
+  toast.style.background = 'linear-gradient(135deg, #3b82f6, #8b5cf6)';
+  toast.innerHTML = '🔄 Update available! <span style="cursor:pointer;text-decoration:underline;" onclick="location.reload()">Refresh</span>';
+  container.appendChild(toast);
+  requestAnimationFrame(() => toast.classList.add('show'));
+}
+</script>
+<base target="_blank">
+</head>
+<body>
+
+<!-- Auth Screen -->
+<div class="auth-screen" id="authScreen">
+<div class="auth-logo">📝</div>
+<div class="auth-title">Priority Notes</div>
+<div class="auth-subtitle">AI-powered priority detection</div>
+<form class="auth-form" id="authForm" onsubmit="handleAuth(event)">
+<div class="auth-input-group"><input type="text" class="auth-input" id="authUsername" placeholder="Username" required autocomplete="username"></div>
+<div class="auth-input-group"><input type="password" class="auth-input" id="authPassword" placeholder="Password" required autocomplete="current-password"></div>
+<div class="auth-error" id="authError"></div>
+<button type="submit" class="auth-btn" id="authBtn">Sign In</button>
+</form>
+<div class="auth-toggle">
+<span id="authToggleText">Don't have an account?</span>
+<span onclick="toggleAuthMode()" id="authToggleLink">Sign Up</span>
+</div>
+</div>
+
+<!-- App Container -->
+<div class="app-container" id="appContainer">
+<div class="app-header">
+<div class="header-row">
+<div class="user-info">
+<div class="avatar" id="userAvatar">U</div>
+<div><div class="user-name" id="userDisplayName">User</div><div class="user-date" id="headerDate">Today</div></div>
+</div>
+<div class="header-actions">
+<button class="icon-btn" onclick="toggleSearch()" id="searchToggle">🔍</button>
+<button class="icon-btn" onclick="openSettings()">⚙️</button>
+<button class="icon-btn" onclick="logout()">🚪</button>
+</div>
+</div>
+<div class="search-box" id="searchBox">
+<span class="search-icon">🔍</span>
+<input type="text" class="search-input" id="searchInput" placeholder="Search notes..." oninput="renderNotes()">
+</div>
+</div>
+
+<div class="date-nav">
+<button class="date-nav-btn" onclick="changeDate(-1)">◀</button>
+<div class="date-display" onclick="openCalendarPicker()">
+<div class="day" id="dateDay">May 30</div>
+<div class="weekday" id="dateWeekday">Saturday</div>
+</div>
+<button class="date-nav-btn" onclick="changeDate(1)">▶</button>
+</div>
+
+<div class="calendar-strip" id="calendarStrip"></div>
+
+<div class="filter-bar" id="filterBar">
+<button class="filter-chip active" onclick="setFilter('all')">All <span class="count" id="countAll">0</span></button>
+<button class="filter-chip" onclick="setFilter('p1')">🔴 Critical <span class="count" id="countP1">0</span></button>
+<button class="filter-chip" onclick="setFilter('p2')">🟠 High <span class="count" id="countP2">0</span></button>
+<button class="filter-chip" onclick="setFilter('p3')">🟡 Medium <span class="count" id="countP3">0</span></button>
+<button class="filter-chip" onclick="setFilter('p4')">🟢 Low <span class="count" id="countP4">0</span></button>
+</div>
+
+<div class="notes-scroll" id="notesScroll"></div>
+
+<div class="fab-container" id="fabContainer">
+<button class="fab fab-secondary" id="voiceFab" data-label="Voice Note" onclick="openVoiceModal()">🎤</button>
+<button class="fab fab-primary" data-label="New Note" onclick="openNoteModal()">+</button>
+</div>
+</div>
+
+<!-- Note Modal -->
+<div class="modal-overlay" id="noteModal">
+<div class="modal-sheet">
+<div class="modal-handle"></div>
+<div class="modal-header"><h2 id="noteModalTitle">New Note</h2><span class="modal-close" onclick="closeNoteModal()">✕</span></div>
+<div class="form-group"><label class="form-label">Title</label><input type="text" class="form-input" id="noteTitle" placeholder="What's this about?" oninput="onNoteInput()"></div>
+<div class="form-group"><label class="form-label">Content</label><textarea class="form-input" id="noteContent" placeholder="Add details..." oninput="onNoteInput()"></textarea></div>
+<div class="form-group"><label class="form-label">Date</label><input type="date" class="date-picker-input" id="noteDate"></div>
+
+<div id="aiIndicator" style="display:none;">
+<div class="ai-detecting" id="aiDetecting"><div class="spinner"></div><div class="text">AI analyzing priority...</div></div>
+<div class="ai-detected" id="aiDetected" style="display:none;"><div class="text">✨ AI detected: <span id="aiDetectedText">High Priority</span></div></div>
+</div>
+
+<div id="eisenhowerSection">
+<div class="form-group"><label class="form-label">Priority — Eisenhower Matrix</label>
+<div class="priority-grid">
+<div class="priority-card p1" onclick="selectPriority('p1')"><div class="check">✓</div><div class="name">Do First</div><div class="desc">Urgent & Important</div></div>
+<div class="priority-card p2" onclick="selectPriority('p2')"><div class="check">✓</div><div class="name">Schedule</div><div class="desc">Important, Not Urgent</div></div>
+<div class="priority-card p3" onclick="selectPriority('p3')"><div class="check">✓</div><div class="name">Delegate</div><div class="desc">Urgent, Not Important</div></div>
+<div class="priority-card p4" onclick="selectPriority('p4')"><div class="check">✓</div><div class="name">Eliminate</div><div class="desc">Neither Urgent nor Important</div></div>
+</div>
+</div>
+</div>
+<div id="moscowSection" style="display:none;">
+<div class="form-group"><label class="form-label">Priority — MoSCoW Method</label>
+<div class="priority-grid">
+<div class="priority-card p1" onclick="selectPriority('p1')"><div class="check">✓</div><div class="name">Must Have</div><div class="desc">Critical requirement</div></div>
+<div class="priority-card p2" onclick="selectPriority('p2')"><div class="check">✓</div><div class="name">Should Have</div><div class="desc">Important but not vital</div></div>
+<div class="priority-card p3" onclick="selectPriority('p3')"><div class="check">✓</div><div class="name">Could Have</div><div class="desc">Nice to have</div></div>
+<div class="priority-card p4" onclick="selectPriority('p4')"><div class="check">✓</div><div class="name">Won't Have</div><div class="desc">Not this time</div></div>
+</div>
+</div>
+</div>
+<div id="riceSection" style="display:none;">
+<div class="form-group"><label class="form-label">RICE Scoring</label>
+<div class="rice-grid">
+<div class="rice-field"><label>Reach (1-10)</label><input type="range" class="rice-slider" id="reach" min="1" max="10" value="5" oninput="updateRice()"><div class="rice-value" id="reachVal">5</div></div>
+<div class="rice-field"><label>Impact (1-10)</label><input type="range" class="rice-slider" id="impact" min="1" max="10" value="5" oninput="updateRice()"><div class="rice-value" id="impactVal">5</div></div>
+<div class="rice-field"><label>Confidence %</label><input type="range" class="rice-slider" id="confidence" min="10" max="100" value="80" step="10" oninput="updateRice()"><div class="rice-value" id="confidenceVal">80%</div></div>
+<div class="rice-field"><label>Effort (1-10)</label><input type="range" class="rice-slider" id="effort" min="1" max="10" value="5" oninput="updateRice()"><div class="rice-value" id="effortVal">5</div></div>
+</div>
+<div class="rice-score-display"><div class="label">RICE Score</div><div class="value" id="riceScore">4.0</div></div>
+</div>
+</div>
+<button class="auth-btn" onclick="saveNote()" id="saveNoteBtn">Save Note</button>
+<button class="danger-btn" id="deleteNoteBtn" onclick="deleteNote()" style="display:none;">Delete Note</button>
+</div>
+</div>
+
+<!-- Voice Modal -->
+<div class="modal-overlay" id="voiceModal">
+<div class="modal-sheet">
+<div class="modal-handle"></div>
+<div class="modal-header"><h2>Voice Note</h2><span class="modal-close" onclick="closeVoiceModal()">✕</span></div>
+<div class="voice-visualizer" id="voiceVisualizer">
+<div class="v-bar" style="height:10px"></div><div class="v-bar" style="height:20px"></div><div class="v-bar" style="height:30px"></div>
+<div class="v-bar" style="height:25px"></div><div class="v-bar" style="height:15px"></div><div class="v-bar" style="height:35px"></div><div class="v-bar" style="height:20px"></div>
+</div>
+<div class="voice-text-display" id="voiceText">Tap the microphone and start speaking...</div>
+<div class="voice-controls">
+<button class="voice-btn cancel" onclick="closeVoiceModal()">✕</button>
+<button class="voice-btn record" id="recordBtn" onclick="toggleRecording()">🎤</button>
+<button class="voice-btn save" id="saveVoiceBtn" onclick="saveVoiceNote()" disabled>✓</button>
+</div>
+</div>
+</div>
+
+<!-- Calendar Picker Modal -->
+<div class="modal-overlay" id="calendarModal">
+<div class="modal-sheet">
+<div class="modal-handle"></div>
+<div class="modal-header"><h2>Select Date</h2><span class="modal-close" onclick="closeCalendarModal()">✕</span></div>
+<div class="calendar-nav">
+<button class="date-nav-btn" onclick="changeCalendarMonth(-1)">◀</button>
+<h3 id="calendarMonthYear">May 2026</h3>
+<button class="date-nav-btn" onclick="changeCalendarMonth(1)">▶</button>
+</div>
+<div class="calendar-grid" id="calendarGrid"></div>
+</div>
+</div>
+
+<!-- Settings Modal -->
+<div class="modal-overlay" id="settingsModal">
+<div class="modal-sheet">
+<div class="modal-handle"></div>
+<div class="modal-header"><h2>Settings</h2><span class="modal-close" onclick="closeSettings()">✕</span></div>
+<div class="settings-section">
+<h3>🎯 Priority Framework</h3>
+<p>Choose how notes are prioritized and sorted</p>
+<div class="method-options">
+<button class="method-chip active" onclick="setMethod('eisenhower')">Eisenhower</button>
+<button class="method-chip" onclick="setMethod('moscow')">MoSCoW</button>
+<button class="method-chip" onclick="setMethod('rice')">RICE</button>
+</div>
+</div>
+<div class="settings-section">
+<h3>🤖 AI Priority Detection</h3>
+<p>The app uses smart keyword analysis with weighted scoring to automatically detect priority. It analyzes urgency words, time constraints, importance markers, and negative indicators to determine the best priority level.</p>
+</div>
+<div class="settings-section">
+<h3>📊 About Eisenhower Matrix</h3>
+<p><b>Do First:</b> Crises, deadlines, urgent problems<br><b>Schedule:</b> Planning, relationship building, prevention<br><b>Delegate:</b> Interruptions, some meetings<br><b>Eliminate:</b> Time wasters, busy work</p>
+</div>
+<div class="settings-section">
+<h3>📊 About MoSCoW</h3>
+<p><b>Must Have:</b> Non-negotiable requirements<br><b>Should Have:</b> Important but not critical<br><b>Could Have:</b> Desirable if time permits<br><b>Won't Have:</b> Agreed as out of scope</p>
+</div>
+<div class="settings-section">
+<h3>📊 About RICE Scoring</h3>
+<p><b>Formula:</b> (Reach x Impact x Confidence) / Effort<br>Higher score = higher priority. Used by Intercom for product prioritization.</p>
+</div>
+<button class="danger-btn" onclick="clearAllNotes()">Clear All Notes</button>
+</div>
+</div>
+
+<!-- Toast Container -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+
+let currentUser = null;
+let notes = [];
+let currentMethod = 'eisenhower';
+let currentFilter = 'all';
+let selectedDate = new Date();
+let selectedPriority = 'p2';
+let editingId = null;
+let authMode = 'login';
+let recognition = null;
+let isRecording = false;
+let voiceTextBuffer = '';
+let calendarViewDate = new Date();
+let searchVisible = false;
+let visualizerInterval = null;
+let aiDebounceTimer = null;
+let userChangedPriority = false;
+
+// AI Keyword Dictionary with weights
+const AI_DICTIONARY = {
+  p1: {
+    words: ['urgent', 'critical', 'asap', 'emergency', 'deadline', 'immediate', 'crucial', 'vital', 'essential', 'must', 'now', 'today', 'tonight', 'broken', 'crash', 'error', 'failure', 'down', 'outage', 'security', 'breach', 'hack', 'fire', 'stop', 'blocker', 'blocking', 'prevent', 'cannot', 'cant', 'unable', 'broken', 'fix', 'repair', 'restore', 'recover', 'escalate', 'ceo', 'client', 'customer', 'complaint', 'lawsuit', 'legal', 'compliance', 'audit', 'penalty', 'fine', 'money', 'revenue', 'sales', 'payment', 'billing', 'invoice', 'contract', 'sla', 'violation'],
+    weight: 3.0,
+    patterns: [/(today|tonight|now|asap|immediately)/, /(by\s+(monday|tuesday|wednesday|thursday|friday|tomorrow|end\s+of\s+day|eod))/, /(\d+\s*(hour|hr|minute|min)s?\s*left)/]
+  },
+  p2: {
+    words: ['important', 'priority', 'high', 'key', 'significant', 'major', 'needed', 'required', 'should', 'plan', 'prepare', 'review', 'analyze', 'research', 'investigate', 'improve', 'enhance', 'upgrade', 'update', 'refactor', 'optimize', 'performance', 'quality', 'standards', 'best practice', 'guideline', 'policy', 'process', 'workflow', 'milestone', 'goal', 'objective', 'target', 'kpi', 'metric', 'report', 'dashboard', 'analytics', 'strategy', 'roadmap', 'feature', 'enhancement', 'user story', 'epic', 'sprint', 'quarter', 'q1', 'q2', 'q3', 'q4', '2026', 'next week', 'next month'],
+    weight: 2.0,
+    patterns: [/(next\s+(week|month|sprint|quarter))/, /(by\s+(next|upcoming))/]
+  },
+  p3: {
+    words: ['maybe', 'later', 'someday', 'eventually', 'consider', 'possible', 'optional', 'low', 'minor', 'trivial', 'small', 'tiny', 'nice', 'wish', 'want', 'would', 'could', 'might', 'perhaps', 'if', 'when', 'future', 'someday', 'backlog', 'icebox', 'wishlist', 'idea', 'thought', 'suggestion', 'feedback', 'polish', 'cosmetic', 'ui', 'ux', 'design', 'color', 'font', 'spacing', 'alignment', 'margin', 'padding', 'theme', 'dark mode', 'light mode', 'animation', 'transition', 'hover', 'icon', 'logo', 'branding', 'documentation', 'comment', 'readme', 'wiki', 'guide', 'tutorial', 'help', 'faq'],
+    weight: 1.0,
+    patterns: [/(when|if|someday|eventually|maybe)/]
+  },
+  p4: {
+    words: ['waste', 'eliminate', 'ignore', 'skip', 'avoid', 'not needed', 'unnecessary', 'redundant', 'duplicate', 'obsolete', 'deprecated', 'legacy', 'old', 'remove', 'delete', 'drop', 'cut', 'reduce', 'minimize', 'stop doing', 'dont do', 'no need', 'pointless', 'useless', 'irrelevant', 'outdated', 'superseded', 'replaced', 'cancel', 'abort', 'kill', 'sunset', 'retire', 'archive', 'cleanup', 'refactor away', 'technical debt', 'hack', 'workaround', 'temp', 'temporary', 'quick fix', 'bandaid', 'placeholder', 'mock', 'stub', 'dummy', 'test data', 'sample', 'demo', 'prototype', 'spike', 'experiment', 'trial', 'poc', 'proof of concept'],
+    weight: 1.5,
+    patterns: [/(remove|delete|drop|eliminate|stop)/, /(not\s+(needed|necessary|important|required))/]
+  }
+};
+
+function aiDetectPriority(text) {
+  if (!text || text.trim().length < 3) return { priority: 'p2', confidence: 0, reason: 'Not enough text' };
+
+  const lower = text.toLowerCase();
+  let scores = { p1: 0, p2: 0, p3: 0, p4: 0 };
+  let matchedWords = { p1: [], p2: [], p3: [], p4: [] };
+
+  // Word matching with weights
+  for (const [level, data] of Object.entries(AI_DICTIONARY)) {
+    for (const word of data.words) {
+      const regex = new RegExp('\b' + word.replace(/[.*+?^${}()|[\]\]/g, '\$&') + '\b', 'g');
+      const matches = lower.match(regex);
+      if (matches) {
+        scores[level] += matches.length * data.weight;
+        matchedWords[level].push(word);
+      }
+    }
+
+    // Pattern matching
+    for (const pattern of data.patterns) {
+      const matches = lower.match(pattern);
+      if (matches) {
+        scores[level] += matches.length * data.weight * 1.5;
+      }
+    }
+  }
+
+  // Title boost (if text starts with title-like content)
+  const firstLine = lower.split(/[.!?
+]/)[0];
+  if (firstLine.length < 100) {
+    for (const [level, data] of Object.entries(AI_DICTIONARY)) {
+      for (const word of data.words) {
+        if (firstLine.includes(word)) {
+          scores[level] += data.weight * 2; // Double weight for title words
+        }
+      }
+    }
+  }
+
+  // Find highest score
+  let maxScore = 0;
+  let bestPriority = 'p2';
+  for (const [level, score] of Object.entries(scores)) {
+    if (score > maxScore) {
+      maxScore = score;
+      bestPriority = level;
+    }
+  }
+
+  // Calculate confidence (0-100)
+  const totalScore = Object.values(scores).reduce((a, b) => a + b, 0);
+  const confidence = totalScore > 0 ? Math.round((maxScore / totalScore) * 100) : 0;
+
+  // Generate reason
+  let reason = 'Default priority';
+  if (matchedWords[bestPriority].length > 0) {
+    const topWords = matchedWords[bestPriority].slice(0, 3).join(', ');
+    reason = `Detected: ${topWords}`;
+  }
+
+  return { priority: bestPriority, confidence, reason, scores };
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+checkAuth();
+initSpeech();
+});
+
+function checkAuth() {
+const saved = localStorage.getItem('currentUser');
+if (saved) {
+currentUser = JSON.parse(saved);
+showApp();
+}
+}
+
+function showApp() {
+document.getElementById('authScreen').classList.add('hidden');
+setTimeout(() => {
+document.getElementById('appContainer').classList.add('visible');
+loadUserData();
+updateHeader();
+updateDateDisplay();
+renderCalendarStrip();
+renderNotes();
+}, 300);
+}
+
+function toggleAuthMode() {
+authMode = authMode === 'login' ? 'signup' : 'login';
+document.getElementById('authBtn').textContent = authMode === 'login' ? 'Sign In' : 'Sign Up';
+document.getElementById('authToggleText').textContent = authMode === 'login' ? "Don't have an account?" : "Already have an account?";
+document.getElementById('authToggleLink').textContent = authMode === 'login' ? 'Sign Up' : 'Sign In';
+document.getElementById('authError').classList.remove('show');
+}
+
+function handleAuth(e) {
+e.preventDefault();
+const username = document.getElementById('authUsername').value.trim().toLowerCase();
+const password = document.getElementById('authPassword').value;
+
+if (!username || !password) {
+showAuthError('Please fill in all fields');
+return;
+}
+
+const users = JSON.parse(localStorage.getItem('pn_users') || '{}');
+
+if (authMode === 'signup') {
+if (users[username]) {
+showAuthError('Username already exists');
+return;
+}
+users[username] = { password, createdAt: new Date().toISOString() };
+localStorage.setItem('pn_users', JSON.stringify(users));
+showToast('Account created!');
+toggleAuthMode();
+return;
+}
+
+if (!users[username] || users[username].password !== password) {
+showAuthError('Invalid username or password');
+return;
+}
+
+currentUser = username;
+localStorage.setItem('currentUser', JSON.stringify(username));
+showApp();
+showToast('Welcome back!');
+}
+
+function showAuthError(msg) {
+const el = document.getElementById('authError');
+el.textContent = msg;
+el.classList.add('show');
+setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+function logout() {
+currentUser = null;
+localStorage.removeItem('currentUser');
+document.getElementById('appContainer').classList.remove('visible');
+setTimeout(() => {
+document.getElementById('authScreen').classList.remove('hidden');
+document.getElementById('authUsername').value = '';
+document.getElementById('authPassword').value = '';
+}, 500);
+}
+
+function loadUserData() {
+const data = localStorage.getItem('pn_notes_' + currentUser);
+notes = data ? JSON.parse(data) : [];
+currentMethod = localStorage.getItem('pn_method_' + currentUser) || 'eisenhower';
+updateMethodUI();
+}
+
+function saveUserData() {
+localStorage.setItem('pn_notes_' + currentUser, JSON.stringify(notes));
+localStorage.setItem('pn_method_' + currentUser, currentMethod);
+}
+
+function updateHeader() {
+document.getElementById('userAvatar').textContent = currentUser.charAt(0).toUpperCase();
+document.getElementById('userDisplayName').textContent = currentUser;
+const now = new Date();
+document.getElementById('headerDate').textContent = now.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+}
+
+function toggleSearch() {
+searchVisible = !searchVisible;
+const box = document.getElementById('searchBox');
+const btn = document.getElementById('searchToggle');
+if (searchVisible) {
+box.style.display = 'block';
+btn.classList.add('active');
+document.getElementById('searchInput').focus();
+} else {
+box.style.display = 'none';
+btn.classList.remove('active');
+document.getElementById('searchInput').value = '';
+renderNotes();
+}
+}
+
+function changeDate(days) {
+selectedDate.setDate(selectedDate.getDate() + days);
+updateDateDisplay();
+renderCalendarStrip();
+renderNotes();
+}
+
+function updateDateDisplay() {
+const d = selectedDate;
+document.getElementById('dateDay').textContent = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+document.getElementById('dateWeekday').textContent = d.toLocaleDateString('en-US', { weekday: 'long' });
+}
+
+function renderCalendarStrip() {
+const strip = document.getElementById('calendarStrip');
+strip.innerHTML = '';
+const today = new Date();
+today.setHours(0,0,0,0);
+
+for (let i = -3; i <= 3; i++) {
+const d = new Date(selectedDate);
+d.setDate(d.getDate() + i);
+d.setHours(0,0,0,0);
+
+const dayEl = document.createElement('div');
+dayEl.className = 'calendar-day';
+if (i === 0) dayEl.classList.add('selected');
+if (d.getTime() === today.getTime()) dayEl.classList.add('today');
+
+const dateStr = d.toISOString().split('T')[0];
+const hasNotes = notes.some(n => n.date === dateStr);
+if (hasNotes) dayEl.classList.add('has-notes');
+
+dayEl.innerHTML = '<span class="dow">' + d.toLocaleDateString('en-US', { weekday: 'narrow' }) + '</span><span class="dom">' + d.getDate() + '</span><span class="dot"></span>';
+dayEl.onclick = () => {
+selectedDate = new Date(d);
+updateDateDisplay();
+renderCalendarStrip();
+renderNotes();
+};
+strip.appendChild(dayEl);
+}
+}
+
+function openCalendarPicker() {
+calendarViewDate = new Date(selectedDate);
+renderCalendarGrid();
+document.getElementById('calendarModal').classList.add('show');
+}
+
+function closeCalendarModal() {
+document.getElementById('calendarModal').classList.remove('show');
+}
+
+function changeCalendarMonth(delta) {
+calendarViewDate.setMonth(calendarViewDate.getMonth() + delta);
+renderCalendarGrid();
+}
+
+function renderCalendarGrid() {
+const grid = document.getElementById('calendarGrid');
+grid.innerHTML = '';
+
+const year = calendarViewDate.getFullYear();
+const month = calendarViewDate.getMonth();
+document.getElementById('calendarMonthYear').textContent = calendarViewDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+
+const days = ['S','M','T','W','T','F','S'];
+days.forEach(d => {
+const h = document.createElement('div');
+h.className = 'day-header';
+h.textContent = d;
+grid.appendChild(h);
+});
+
+const firstDay = new Date(year, month, 1).getDay();
+const daysInMonth = new Date(year, month + 1, 0).getDate();
+const today = new Date();
+today.setHours(0,0,0,0);
+
+for (let i = 0; i < firstDay; i++) {
+const cell = document.createElement('div');
+cell.className = 'day-cell other-month';
+const prevMonthDays = new Date(year, month, 0).getDate();
+cell.textContent = prevMonthDays - firstDay + i + 1;
+grid.appendChild(cell);
+}
+
+for (let day = 1; day <= daysInMonth; day++) {
+const cell = document.createElement('div');
+cell.className = 'day-cell';
+cell.textContent = day;
+
+const d = new Date(year, month, day);
+const dateStr = d.toISOString().split('T')[0];
+
+if (d.getTime() === today.getTime()) cell.classList.add('today');
+if (d.getTime() === selectedDate.setHours(0,0,0,0) && d.getMonth() === selectedDate.getMonth()) cell.classList.add('selected');
+if (notes.some(n => n.date === dateStr)) cell.classList.add('has-notes');
+
+cell.onclick = () => {
+selectedDate = new Date(year, month, day);
+updateDateDisplay();
+renderCalendarStrip();
+renderNotes();
+closeCalendarModal();
+};
+grid.appendChild(cell);
+}
+}
+
+function setFilter(filter) {
+currentFilter = filter;
+document.querySelectorAll('.filter-chip').forEach(chip => {
+chip.classList.remove('active');
+if (filter === 'all' && chip.textContent.includes('All')) chip.classList.add('active');
+if (filter === 'p1' && chip.textContent.includes('Critical')) chip.classList.add('active');
+if (filter === 'p2' && chip.textContent.includes('High')) chip.classList.add('active');
+if (filter === 'p3' && chip.textContent.includes('Medium')) chip.classList.add('active');
+if (filter === 'p4' && chip.textContent.includes('Low')) chip.classList.add('active');
+});
+renderNotes();
+}
+
+function renderNotes() {
+const container = document.getElementById('notesScroll');
+container.innerHTML = '';
+
+const dateStr = selectedDate.toISOString().split('T')[0];
+let filtered = notes.filter(n => n.date === dateStr);
+
+if (currentFilter !== 'all') {
+filtered = filtered.filter(n => n.priority === currentFilter);
+}
+
+const search = document.getElementById('searchInput').value.toLowerCase();
+if (search) {
+filtered = filtered.filter(n => (n.title || '').toLowerCase().includes(search) || (n.content || '').toLowerCase().includes(search));
+}
+
+updateCounts();
+
+if (filtered.length === 0) {
+container.innerHTML = '<div class="empty-state"><div class="empty-illustration">📝</div><div class="empty-title">No notes for this day</div><div class="empty-subtitle">Tap + to create a note or 🎤 to dictate</div></div>';
+return;
+}
+
+filtered = sortNotes(filtered);
+
+const section = document.createElement('div');
+section.className = 'date-section';
+
+const header = document.createElement('div');
+header.className = 'date-header';
+header.innerHTML = '<span class="date-label">' + selectedDate.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }) + '</span><span class="date-line"></span>';
+section.appendChild(header);
+
+filtered.forEach((note, i) => {
+const card = document.createElement('div');
+card.className = 'note-card priority-' + note.priority;
+card.style.animationDelay = (i * 0.05) + 's';
+
+card.innerHTML = '<div class="note-header-row"><div class="note-title">' + escapeHtml(note.title) + '</div><div class="note-actions"><button class="note-action" onclick="event.stopPropagation(); editNote(' + note.id + ')">✏️</button><button class="note-action delete" onclick="event.stopPropagation(); confirmDelete(' + note.id + ')">🗑️</button></div></div>' +
+(note.content ? '<div class="note-content">' + escapeHtml(note.content) + '</div>' : '') +
+'<div class="note-footer">' +
+'<span class="priority-pill ' + note.priority + '">' + getPriorityLabel(note.priority, note.method || currentMethod) + '</span>' +
+(note.aiDetected ? '<span class="ai-badge">AI</span>' : '') +
+(note.method === 'rice' && note.rice ? '<span class="note-score">RICE: ' + note.rice.score + '</span>' : '') +
+(note.isVoice ? '<span class="voice-badge">🎤 Voice</span>' : '') +
+'<span class="note-time">🕐 ' + formatTime(note.createdAt) + '</span>' +
+'</div>';
+
+card.onclick = () => editNote(note.id);
+section.appendChild(card);
+});
+
+container.appendChild(section);
+}
+
+function updateCounts() {
+const dateStr = selectedDate.toISOString().split('T')[0];
+const dayNotes = notes.filter(n => n.date === dateStr);
+document.getElementById('countAll').textContent = dayNotes.length;
+document.getElementById('countP1').textContent = dayNotes.filter(n => n.priority === 'p1').length;
+document.getElementById('countP2').textContent = dayNotes.filter(n => n.priority === 'p2').length;
+document.getElementById('countP3').textContent = dayNotes.filter(n => n.priority === 'p3').length;
+document.getElementById('countP4').textContent = dayNotes.filter(n => n.priority === 'p4').length;
+}
+
+function sortNotes(notesToSort) {
+return notesToSort.sort((a, b) => {
+const scoreA = getPriorityScore(a);
+const scoreB = getPriorityScore(b);
+if (scoreB !== scoreA) return scoreB - scoreA;
+return new Date(b.createdAt) - new Date(a.createdAt);
+});
+}
+
+function getPriorityScore(note) {
+if ((note.method || currentMethod) === 'rice' && note.rice) return note.rice.score;
+const scores = { p1: 100, p2: 75, p3: 50, p4: 25 };
+return scores[note.priority] || 50;
+}
+
+function getPriorityLabel(priority, method) {
+const labels = {
+eisenhower: { p1: 'Do First', p2: 'Schedule', p3: 'Delegate', p4: 'Eliminate' },
+moscow: { p1: 'Must Have', p2: 'Should Have', p3: 'Could Have', p4: "Won't Have" },
+rice: { p1: 'High Score', p2: 'Medium-High', p3: 'Medium', p4: 'Low' }
+};
+return (labels[method] || labels.eisenhower)[priority] || priority;
+}
+
+function escapeHtml(text) {
+const div = document.createElement('div');
+div.textContent = text || '';
+return div.innerHTML;
+}
+
+function formatTime(iso) {
+if (!iso) return '';
+const d = new Date(iso);
+return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+}
+
+function onNoteInput() {
+  if (editingId) return; // Don't auto-detect when editing
+
+  const title = document.getElementById('noteTitle').value;
+  const content = document.getElementById('noteContent').value;
+  const combined = title + ' ' + content;
+
+  if (combined.trim().length < 3) {
+    document.getElementById('aiIndicator').style.display = 'none';
+    return;
+  }
+
+  document.getElementById('aiIndicator').style.display = 'block';
+  document.getElementById('aiDetecting').style.display = 'flex';
+  document.getElementById('aiDetected').style.display = 'none';
+
+  clearTimeout(aiDebounceTimer);
+  aiDebounceTimer = setTimeout(() => {
+    const result = aiDetectPriority(combined);
+
+    document.getElementById('aiDetecting').style.display = 'none';
+    document.getElementById('aiDetected').style.display = 'flex';
+    document.getElementById('aiDetectedText').textContent = 
+      getPriorityLabel(result.priority, currentMethod) + ' (' + result.confidence + '% confidence)';
+
+    if (!userChangedPriority) {
+      selectedPriority = result.priority;
+      updatePrioritySelection();
+
+      // Add AI glow effect to selected card
+      document.querySelectorAll('.priority-card').forEach(card => {
+        card.classList.remove('ai-selected');
+        if (card.classList.contains(result.priority)) {
+          card.classList.add('ai-selected');
+          setTimeout(() => card.classList.remove('ai-selected'), 2000);
+        }
+      });
+    }
+  }, 600);
+}
+
+function openNoteModal(noteId) {
+  editingId = noteId || null;
+  userChangedPriority = false;
+  document.getElementById('noteModalTitle').textContent = noteId ? 'Edit Note' : 'New Note';
+  document.getElementById('deleteNoteBtn').style.display = noteId ? 'block' : 'none';
+  document.getElementById('aiIndicator').style.display = 'none';
+
+  const dateStr = selectedDate.toISOString().split('T')[0];
+  document.getElementById('noteDate').value = dateStr;
+
+  if (noteId) {
+    const note = notes.find(n => n.id === noteId);
+    document.getElementById('noteTitle').value = note.title || '';
+    document.getElementById('noteContent').value = note.content || '';
+    document.getElementById('noteDate').value = note.date || dateStr;
+    selectedPriority = note.priority || 'p2';
+    if (note.rice) {
+      document.getElementById('reach').value = note.rice.reach;
+      document.getElementById('impact').value = note.rice.impact;
+      document.getElementById('confidence').value = note.rice.confidence;
+      document.getElementById('effort').value = note.rice.effort;
+      updateRice();
+    }
+  } else {
+    document.getElementById('noteTitle').value = '';
+    document.getElementById('noteContent').value = '';
+    selectedPriority = 'p2';
+    document.getElementById('reach').value = 5;
+    document.getElementById('impact').value = 5;
+    document.getElementById('confidence').value = 80;
+    document.getElementById('effort').value = 5;
+    updateRice();
+  }
+
+  updatePrioritySelection();
+  document.getElementById('noteModal').classList.add('show');
+}
+
+function closeNoteModal() {
+  document.getElementById('noteModal').classList.remove('show');
+  editingId = null;
+  userChangedPriority = false;
+  clearTimeout(aiDebounceTimer);
+}
+
+function selectPriority(p) {
+  selectedPriority = p;
+  userChangedPriority = true;
+  updatePrioritySelection();
+
+  // Hide AI indicator when user manually selects
+  document.getElementById('aiIndicator').style.display = 'none';
+}
+
+function updatePrioritySelection() {
+  document.querySelectorAll('.priority-card').forEach(card => {
+    card.classList.toggle('selected', card.classList.contains(selectedPriority));
+  });
+}
+
+function updateRice() {
+  const reach = parseInt(document.getElementById('reach').value);
+  const impact = parseInt(document.getElementById('impact').value);
+  const confidence = parseInt(document.getElementById('confidence').value);
+  const effort = parseInt(document.getElementById('effort').value);
+
+  document.getElementById('reachVal').textContent = reach;
+  document.getElementById('impactVal').textContent = impact;
+  document.getElementById('confidenceVal').textContent = confidence + '%';
+  document.getElementById('effortVal').textContent = effort;
+
+  const score = Math.round((reach * impact * (confidence / 100)) / effort * 10) / 10;
+  document.getElementById('riceScore').textContent = score;
+
+  if (!userChangedPriority) {
+    if (score >= 8) selectedPriority = 'p1';
+    else if (score >= 5) selectedPriority = 'p2';
+    else if (score >= 3) selectedPriority = 'p3';
+    else selectedPriority = 'p4';
+    updatePrioritySelection();
+  }
+}
+
+function saveNote() {
+  const title = document.getElementById('noteTitle').value.trim();
+  const content = document.getElementById('noteContent').value.trim();
+  const date = document.getElementById('noteDate').value;
+
+  if (!title && !content) {
+    showToast('Please add a title or content');
+    return;
+  }
+
+  const combined = title + ' ' + content;
+  const aiResult = aiDetectPriority(combined);
+
+  const rice = currentMethod === 'rice' ? {
+    reach: parseInt(document.getElementById('reach').value),
+    impact: parseInt(document.getElementById('impact').value),
+    confidence: parseInt(document.getElementById('confidence').value),
+    effort: parseInt(document.getElementById('effort').value),
+    score: parseFloat(document.getElementById('riceScore').textContent)
+  } : null;
+
+  if (editingId) {
+    const idx = notes.findIndex(n => n.id === editingId);
+    if (idx >= 0) {
+      notes[idx] = { 
+        ...notes[idx], 
+        title: title || 'Untitled', 
+        content, 
+        date, 
+        priority: selectedPriority, 
+        rice, 
+        method: currentMethod,
+        aiDetected: false
+      };
+    }
+  } else {
+    notes.push({
+      id: Date.now(),
+      title: title || 'Untitled',
+      content,
+      date,
+      priority: selectedPriority,
+      method: currentMethod,
+      rice,
+      isVoice: false,
+      aiDetected: aiResult.confidence > 30,
+      aiConfidence: aiResult.confidence,
+      aiReason: aiResult.reason,
+      createdAt: new Date().toISOString()
+    });
+  }
+
+  saveUserData();
+  renderCalendarStrip();
+  renderNotes();
+  closeNoteModal();
+  showToast(editingId ? 'Note updated!' : 'Note saved!');
+}
+
+function editNote(id) {
+  openNoteModal(id);
+}
+
+function confirmDelete(id) {
+  if (confirm('Delete this note?')) {
+    notes = notes.filter(n => n.id !== id);
+    saveUserData();
+    renderCalendarStrip();
+    renderNotes();
+    showToast('Note deleted');
+  }
+}
+
+function deleteNote() {
+  if (editingId) {
+    confirmDelete(editingId);
+    closeNoteModal();
+  }
+}
+
+// ========== VOICE ==========
+function initSpeech() {
+  if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    recognition = new SpeechRecognition();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.lang = 'en-US';
+
+    recognition.onresult = (event) => {
+      let final = '';
+      let interim = '';
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        if (event.results[i].isFinal) {
+          final += event.results[i][0].transcript;
+        } else {
+          interim += event.results[i][0].transcript;
+        }
+      }
+      if (final) voiceTextBuffer += final + ' ';
+      const displayText = voiceTextBuffer + interim;
+      document.getElementById('voiceText').textContent = displayText || 'Listening...';
+      document.getElementById('saveVoiceBtn').disabled = !voiceTextBuffer && !interim;
+    };
+
+    recognition.onerror = (e) => {
+      showToast('Voice error: ' + e.error);
+      stopRecording();
+    };
+
+    recognition.onend = () => {
+      if (isRecording) recognition.start();
+    };
+  }
+}
+
+function openVoiceModal() {
+  if (!recognition) {
+    showToast('Voice input not supported in this browser');
+    return;
+  }
+  document.getElementById('voiceModal').classList.add('show');
+  voiceTextBuffer = '';
+  document.getElementById('voiceText').textContent = 'Tap the microphone and start speaking...';
+  document.getElementById('saveVoiceBtn').disabled = true;
+}
+
+function closeVoiceModal() {
+  stopRecording();
+  document.getElementById('voiceModal').classList.remove('show');
+  document.getElementById('recordBtn').classList.remove('recording');
+}
+
+function toggleRecording() {
+  const btn = document.getElementById('recordBtn');
+  if (isRecording) {
+    stopRecording();
+    btn.classList.remove('recording');
+    btn.textContent = '🎤';
+  } else {
+    startRecording();
+    btn.classList.add('recording');
+    btn.textContent = '⏹';
+  }
+}
+
+function startRecording() {
+  isRecording = true;
+  voiceTextBuffer = '';
+  recognition.start();
+  document.getElementById('voiceText').textContent = 'Listening...';
+  document.getElementById('voiceText').classList.add('listening');
+  showToast('Listening...');
+  startVisualizer();
+}
+
+function stopRecording() {
+  isRecording = false;
+  if (recognition) recognition.stop();
+  document.getElementById('voiceText').classList.remove('listening');
+  stopVisualizer();
+}
+
+function startVisualizer() {
+  const bars = document.querySelectorAll('.v-bar');
+  visualizerInterval = setInterval(() => {
+    bars.forEach(bar => {
+      const height = Math.random() * 40 + 10;
+      bar.style.height = height + 'px';
+    });
+  }, 100);
+}
+
+function stopVisualizer() {
+  if (visualizerInterval) {
+    clearInterval(visualizerInterval);
+    visualizerInterval = null;
+  }
+  const bars = document.querySelectorAll('.v-bar');
+  const heights = [10, 20, 30, 25, 15, 35, 20];
+  bars.forEach((bar, i) => {
+    bar.style.height = heights[i] + 'px';
+  });
+}
+
+function saveVoiceNote() {
+  const text = document.getElementById('voiceText').textContent.trim();
+  if (!text || text === 'Tap the microphone and start speaking...' || text === 'Listening...') {
+    showToast('No voice input detected');
+    return;
+  }
+
+  const aiResult = aiDetectPriority(text);
+  const priority = aiResult.priority;
+
+  const note = {
+    id: Date.now(),
+    title: text.split(' ').slice(0, 5).join(' ') + (text.split(' ').length > 5 ? '...' : ''),
+    content: text,
+    date: selectedDate.toISOString().split('T')[0],
+    priority: priority,
+    method: currentMethod,
+    rice: currentMethod === 'rice' ? { reach: 5, impact: 5, confidence: 80, effort: 5, score: 4.0 } : null,
+    isVoice: true,
+    aiDetected: aiResult.confidence > 30,
+    aiConfidence: aiResult.confidence,
+    aiReason: aiResult.reason,
+    createdAt: new Date().toISOString()
+  };
+
+  notes.push(note);
+  saveUserData();
+  renderCalendarStrip();
+  renderNotes();
+  closeVoiceModal();
+  showToast('Voice note saved! AI: ' + getPriorityLabel(priority, currentMethod) + ' (' + aiResult.confidence + '%)');
+}
+
+// ========== SETTINGS ==========
+function openSettings() {
+  document.getElementById('settingsModal').classList.add('show');
+}
+
+function closeSettings() {
+  document.getElementById('settingsModal').classList.remove('show');
+}
+
+function setMethod(method) {
+  currentMethod = method;
+  localStorage.setItem('pn_method_' + currentUser, currentMethod);
+  updateMethodUI();
+  notes.forEach(n => { if (!n.method) n.method = method; });
+  saveUserData();
+  renderNotes();
+  showToast('Priority method: ' + method.toUpperCase());
+}
+
+function updateMethodUI() {
+  document.querySelectorAll('.method-chip').forEach(btn => {
+    btn.classList.toggle('active', btn.textContent.toLowerCase() === currentMethod);
+  });
+  document.getElementById('eisenhowerSection').style.display = currentMethod === 'eisenhower' ? 'block' : 'none';
+  document.getElementById('moscowSection').style.display = currentMethod === 'moscow' ? 'block' : 'none';
+  document.getElementById('riceSection').style.display = currentMethod === 'rice' ? 'block' : 'none';
+}
+
+function clearAllNotes() {
+  if (confirm('Delete ALL notes? This cannot be undone.')) {
+    notes = [];
+    saveUserData();
+    renderCalendarStrip();
+    renderNotes();
+    closeSettings();
+    showToast('All notes cleared');
+  }
+}
+
+// ========== TOAST ==========
+function showToast(msg) {
+  const container = document.getElementById('toastContainer');
+  const toast = document.createElement('div');
+  toast.className = 'toast';
+  toast.textContent = msg;
+  container.appendChild(toast);
+
+  requestAnimationFrame(() => {
+    toast.classList.add('show');
+  });
+
+  setTimeout(() => {
+    toast.classList.remove('show');
+    setTimeout(() => toast.remove(), 400);
+  }, 2500);
+}
+
+// Close modals on outside click
+document.querySelectorAll('.modal-overlay').forEach(modal => {
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) {
+      if (modal.id === 'noteModal') closeNoteModal();
+      if (modal.id === 'voiceModal') closeVoiceModal();
+      if (modal.id === 'settingsModal') closeSettings();
+      if (modal.id === 'calendarModal') closeCalendarModal();
+    }
+  });
+});
+
+// FAB hover shows secondary
+document.getElementById('fabContainer').addEventListener('mouseenter', () => {
+  document.getElementById('voiceFab').classList.add('visible');
+});
+document.getElementById('fabContainer').addEventListener('mouseleave', () => {
+  document.getElementById('voiceFab').classList.remove('visible');
+});
+
+// Touch support for FAB
+let fabTouchTimer;
+document.querySelector('.fab-primary').addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  fabTouchTimer = setTimeout(() => {
+    document.getElementById('voiceFab').classList.toggle('visible');
+  }, 300);
+});
+document.querySelector('.fab-primary').addEventListener('touchend', () => {
+  clearTimeout(fabTouchTimer);
+});
+</script>
+</body>
+</html>
